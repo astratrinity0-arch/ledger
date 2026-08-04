@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ledger — split expenses, stored in your own GitHub repo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ============ CONNECT SCREEN ============ -->
+  <section id="signin-screen" class="screen">
+    <div class="signin-card">
+      <div class="brand">
+        <span class="brand-mark">§</span>
+        <h1>Ledger</h1>
+      </div>
+      <p class="tagline">Split costs with anyone. Your data lives as a JSON file in your own private GitHub repo — no server, no database bill, no account but yours.</p>
+
+      <form id="connect-form" class="form">
+        <label>GitHub username (repo owner)
+          <input type="text" id="cfg-owner" placeholder="e.g. octocat" required>
+        </label>
+        <label>Private repo name
+          <input type="text" id="cfg-repo" placeholder="e.g. ledger-data" required>
+        </label>
+        <label>Personal access token
+          <input type="password" id="cfg-token" placeholder="github_pat_..." required>
+        </label>
+        <label>Branch
+          <input type="text" id="cfg-branch" placeholder="main" value="main">
+        </label>
+        <button type="submit" class="btn-primary">Connect</button>
+      </form>
+      <p id="connect-error" class="connect-error hidden"></p>
+      <p class="signin-note">New here? See <code>README.md</code> for the 5-minute setup — creating the private repo and a scoped token.</p>
+    </div>
+  </section>
+
+  <!-- ============ MAIN APP ============ -->
+  <section id="app-screen" class="screen hidden">
+    <header class="topbar">
+      <div class="brand brand-sm">
+        <span class="brand-mark">§</span>
+        <h1>Ledger</h1>
+      </div>
+      <div class="topbar-right">
+        <span id="sync-indicator" class="sync-indicator" title="Synced with GitHub">● synced</span>
+        <button id="signout-btn" class="btn-ghost">Disconnect</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+      <button class="tab-btn" data-tab="groups">Groups</button>
+      <button class="tab-btn" data-tab="add-expense">Add expense</button>
+      <button class="tab-btn" data-tab="people">People</button>
+    </nav>
+
+    <main class="content">
+
+      <!-- DASHBOARD -->
+      <div id="tab-dashboard" class="tab-panel active">
+        <div class="receipt-card" id="overall-receipt">
+          <div class="receipt-eyebrow">overall balance</div>
+          <div class="receipt-amount" id="overall-amount">$0.00</div>
+          <div class="receipt-sub" id="overall-sub">You're all settled up</div>
+          <div class="receipt-tear"></div>
+        </div>
+
+        <h2 class="section-heading">Simplified debts</h2>
+        <div id="simplified-debts" class="card-list"><p class="empty-state">Nothing to settle yet.</p></div>
+
+        <h2 class="section-heading">Recent activity</h2>
+        <div id="recent-activity" class="card-list"><p class="empty-state">No expenses logged yet.</p></div>
+      </div>
+
+      <!-- GROUPS -->
+      <div id="tab-groups" class="tab-panel">
+        <div class="panel-header">
+          <h2 class="section-heading no-margin">Groups</h2>
+          <button id="new-group-btn" class="btn-primary btn-small">+ New group</button>
+        </div>
+        <div id="groups-list" class="card-list"><p class="empty-state">No groups yet. Create one to start splitting.</p></div>
+        <div id="group-detail"></div>
+      </div>
+
+      <!-- ADD EXPENSE -->
+      <div id="tab-add-expense" class="tab-panel">
+        <h2 class="section-heading">Add an expense</h2>
+        <form id="expense-form" class="form">
+          <label>Group
+            <select id="exp-group" required></select>
+          </label>
+          <label>Description
+            <input type="text" id="exp-description" placeholder="Dinner, rent, taxi..." required>
+          </label>
+          <label>Amount
+            <input type="number" id="exp-amount" step="0.01" min="0.01" placeholder="0.00" required>
+          </label>
+          <label>Paid by
+            <select id="exp-paidby" required></select>
+          </label>
+          <label>Split
+            <select id="exp-split-type">
+              <option value="equal">Equally</option>
+              <option value="exact">By exact amount</option>
+              <option value="percentage">By percentage</option>
+              <option value="shares">By shares</option>
+            </select>
+          </label>
+          <div id="exp-members-split"></div>
+          <button type="submit" class="btn-primary">Add expense</button>
+        </form>
+      </div>
+
+      <!-- PEOPLE -->
+      <div id="tab-people" class="tab-panel">
+        <h2 class="section-heading">People</h2>
+        <form id="person-form" class="form form-inline">
+          <input type="text" id="person-name" placeholder="Add a person by name" required>
+          <button type="submit" class="btn-primary btn-small">Add</button>
+        </form>
+        <div id="people-list" class="card-list"><p class="empty-state">No people added yet.</p></div>
+      </div>
+
+    </main>
+  </section>
+
+  <!-- ============ MODAL: NEW GROUP ============ -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3>New group</h3>
+      <form id="group-form" class="form">
+        <label>Group name
+          <input type="text" id="group-name" placeholder="Roommates, Goa trip..." required>
+        </label>
+        <label>Members</label>
+        <div id="group-members-checkboxes" class="checkbox-list"></div>
+        <div class="modal-actions">
+          <button type="button" id="cancel-group-btn" class="btn-ghost">Cancel</button>
+          <button type="submit" class="btn-primary">Create group</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
